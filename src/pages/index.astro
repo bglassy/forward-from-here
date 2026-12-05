@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
 import original from '../data_original.json';
-export const prerender = false;
 const settings=original.settings;
 const posts=original.posts.filter((post)=>post.published).sort((a,b)=>b.date.localeCompare(a.date));
 const fmt=(d:string)=>new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'});
