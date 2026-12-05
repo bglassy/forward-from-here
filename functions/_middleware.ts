@@ -6,7 +6,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env, next }) => {
   const url = new URL(request.url);
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/_astro/') ||
       url.pathname === '/favicon.svg' || openPaths.has(url.pathname) ||
-      url.pathname.startsWith('/api/admin/') || url.pathname === '/admin' || url.pathname === '/admin/') return next();
+      url.pathname.startsWith('/api/admin/') || url.pathname === '/admin' ||
+      url.pathname === '/admin/' || url.pathname === '/admin.html' ||
+      url.pathname === '/admin/index.html') return next();
 
   let isPrivate = true;
   try {
