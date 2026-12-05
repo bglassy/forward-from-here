@@ -1,0 +1,12 @@
+---
+import Base from '../layouts/Base.astro';
+import original from '../data_original.json';
+export const prerender = false;
+---
+<Base title={`About · ${original.settings.site_title}`} description="About Forward From Here, a place for reflection, growth, recovery, and figuring out what comes next.">
+  <div class="about-page"><section class="article-hero"><div class="article-hero-inner"><div class="eyebrow">Forward From Here</div><h1>About this site</h1><div class="article-meta">Reflection, growth, recovery, and what comes next.</div></div></section><article class="about-content" id="about-content">{original.about.map((paragraph)=><p>{paragraph}</p>)}</article></div>
+</Base>
+<script>
+// @ts-nocheck
+fetch('/api/site').then(r=>r.json()).then(({about})=>{if(about?.length)document.querySelector('#about-content').innerHTML=about.map(p=>`<p>${esc(p)}</p>`).join('')}).catch(()=>{});function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+</script>

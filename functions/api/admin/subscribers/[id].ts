@@ -1,2 +1,13 @@
-import { json, verifySession } from '../../../../src/lib/security';
-export const onRequestDelete: PagesFunction<Env> = async ({request,env,params})=>{const origin=request.headers.get('origin');const token=request.headers.get('cookie')?.split(';').map(v=>v.trim()).find(v=>v.startsWith('ffh_session='))?.slice(12);if((origin&&origin!==new URL(request.url).origin)||!(await verifySession(env.SESSION_SECRET,token)))return json({error:'Unauthorized.'},401);const r=await env.DB.prepare('DELETE FROM subscribers WHERE id=?').bind(params.id).run();return r.meta.changes?json({ok:true}):json({error:'Subscriber not found.'},404)};
+import { cookieValue, json, sameOrigin, verifySession } from '../../../../src/lib/security';
+export const onRequestPut: PagesFunction<Env> = async ({ request, env, params }) => {
+  if (!sameOrigin(request) || !(await verifySession(env.SESSION_SECRET, cookieValue(request, 'ffh_session')))) return json({ error: 'Unauthorized.' }, 401);
+  const action = await request.json().catch(() => ({})) as { action?: string };
+  if (action.action !== 'unsubscribe') return json({ error: 'Unsupported action.' }, 400);
+  const result = await env.DB.prepare("UPDATE subscribers SET active=0,unsubscribed_at=?,unsubscribed_by='admin' WHERE id=? AND active=1").bind(new Date().toISOString(), params.id).run();
+  return result.meta.changes ? json({ ok: true }) : json({ error: 'Active subscriber not found.' }, 404);
+};
+export const onRequestDelete: PagesFunction<Env> = async ({ request, env, params }) => {
+  if (!sameOrigin(request) || !(await verifySession(env.SESSION_SECRET, cookieValue(request, 'ffh_session')))) return json({ error: 'Unauthorized.' }, 401);
+  const result = await env.DB.prepare('DELETE FROM subscribers WHERE id=?').bind(params.id).run();
+  return result.meta.changes ? json({ ok: true }) : json({ error: 'Subscriber not found.' }, 404);
+};

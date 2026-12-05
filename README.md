@@ -1,57 +1,69 @@
 # Forward From Here
 
-A lightweight Astro and TypeScript rebuild of the Forward From Here blog for Cloudflare Pages, Pages Functions, D1 and optional R2. The public domain was not reachable during reconstruction and no source archives or matching GitHub repository were found in the available workspace/account. This project therefore restores the recoverable structure and features, not the original byte-for-byte design, post copy or photographs. The sample homepage notes are clearly starter copy and should be replaced with approved original writing.
+Recovered source rebuilt for GitHub and Cloudflare Pages. Design, copy, images, six post records, About text and editor workflow come from uploaded PHP archives and ordered patches.
 
-## Stack
+## Cloudflare Pages
 
-- Static Astro output, with Cloudflare Pages Functions for API routes
-- Cloudflare D1 for posts and subscriber records
-- Optional Cloudflare R2 bucket binding for media (uploads are not part of the starter admin UI)
-- Resend API for subscriber welcome mail (optional secret)
-- Secure signed admin session in an HttpOnly, Secure-on-HTTPS, SameSite=Strict cookie
-- Plain text post bodies, rendered as text; no user-supplied HTML execution
+- Framework preset: **Astro**
+- Build command: `npm run build`
+- Output directory: `dist` (Astro Cloudflare adapter places the Worker and client assets beneath it)
+- Root directory: `/` when this repository is the Pages project root
 
-## Run locally
+No R2 bucket is required; images are in `public/assets/img`. No D1 UUID is hard-coded.
 
-1. Install Node.js 22.23.4+ and npm.
-2. Run `npm install`.
-3. To preview static pages, use `npm run dev`. For Pages Functions with local D1, create a local DB with Wrangler, set its ID in `wrangler.jsonc`, then apply `npx wrangler d1 migrations apply forward-from-here --local`.
-4. Set local secrets in `.dev.vars` and run `npm run preview`. Never commit `.dev.vars`.
+### Database (one time)
 
-The local D1 binding uses Wrangler's local storage. `npm run build` creates the static `dist` output and includes Pages Functions from `functions/`.
+1. Cloudflare **Workers & Pages → D1 SQL Database**: create `forward-from-here`.
+2. Pages project **Settings → Bindings → Add → D1 database**: variable name `DB`; choose `forward-from-here`; save and redeploy.
+3. Apply migrations in order from an authenticated terminal:
 
-## Deploy to Cloudflare
+```powershell
+npx wrangler d1 migrations apply forward-from-here --remote
+```
 
-1. Import the repo in Cloudflare Pages and set build command `npm run build`, output directory `dist`, production branch `main`.
-2. In the Pages project, create and bind a D1 database named `DB`; apply the checked-in `migrations/0001_initial.sql` once with `npx wrangler d1 migrations apply forward-from-here --remote` after setting the database ID in `wrangler.jsonc`.
-3. Add `ADMIN_PASSWORD`, `SESSION_SECRET`, `ADMIN_EMAIL`, `EMAIL_FROM`, and optionally `RESEND_API_KEY` as Pages production variables/secrets. This is a one-time setup; pushes to GitHub automatically build and deploy.
-4. Add the custom domain in Pages > Custom domains and follow Cloudflare's prompts. That connects routing and DNS through Cloudflare; no application code deployment command is needed after repository connection.
-5. Optionally bind an R2 bucket named `MEDIA` from Settings > Bindings.
+If Wrangler cannot resolve that DB name, open the database **Console**, run `migrations/0001_initial.sql`, then `migrations/0002_restore_original_site.sql`. `0002` restores five published reflections, one draft, original settings and About page; there are no subscriber records in the archive.
 
-The current `wrangler.jsonc` contains a placeholder D1 ID for local tooling and migration commands. Cloudflare quotas and free allowances can change; check current account limits. D1 and Pages Functions are available on Cloudflare plans subject to account limits. Resend delivery and R2 usage may have separate limits/pricing.
+### Cloudflare variables and secrets
 
-## Admin and publishing
+Pages → **Settings → Variables and Secrets** (Production, and Preview if used):
 
-Open `/admin`, sign in with the `ADMIN_PASSWORD` secret (the email field is a username hint; only the configured password is checked). Create drafts or publish posts, edit by selecting a post, delete posts, review subscribers, remove individual addresses and export a CSV. Post content is rendered as plain text to avoid HTML injection. Cover images may point to an absolute local path such as `/media/cover.jpg`; place media in public assets or wire an upload endpoint to the optional R2 binding before use.
+| Name | Type | Value |
+|---|---|---|
+| `ADMIN_PASSWORD` | Secret | Choose a new strong admin password |
+| `SITE_ACCESS_CODE` | Secret | Choose a new private-site access code |
+| `SESSION_SECRET` | Secret | Random value, at least 32 characters |
+| `SITE_URL` | Variable | `https://forwardfromhere.space` |
+| `ADMIN_EMAIL` | Variable | Your admin contact email |
+| `EMAIL_FROM` | Variable | Verified Resend sender, e.g. `Forward From Here <hello@forwardfromhere.space>` |
+| `RESEND_API_KEY` | Secret, optional | Newly generated Resend API key |
 
-The subscriber form is single opt-in: an address is stored immediately, and an optional welcome email is sent. There is no confirmation link or bulk newsletter campaign sender in this rebuild. Manual unsubscribe requests can be handled by removing the address in the admin dashboard. Add a visible privacy/unsubscribe policy before collecting real addresses.
+The PHP archive includes an old Resend API key and unsubscribe signing secret. They are deliberately excluded. Revoke the old Resend key and use a new one. `SESSION_SECRET` signs replacement unsubscribe links. Without `RESEND_API_KEY`, subscriber storage works but email sending is disabled. Subscription is single opt-in: a valid email is active immediately and gets a best-effort welcome email when Resend is configured.
 
-## API
+## Automatic deployment
 
-- `POST /api/subscribe` `{ "email": "..." }`
-- `POST /api/admin/login` `{ "password": "..." }`
-- `POST /api/admin/logout`
-- `GET, POST /api/admin/posts`
-- `PUT, DELETE /api/admin/posts/:id`
-- `GET /api/admin/subscribers`
-- `DELETE /api/admin/subscribers/:id`
+After setup, push files to the GitHub repository connected to Pages. A push to its production branch automatically builds and deploys. DNS and custom domains are untouched by this project. When ready, connect `forwardfromhere.space` and `www.forwardfromhere.space` in Pages → **Custom domains**.
 
-Admin state-changing routes require the signed session and reject cross-origin requests. Add Cloudflare rate limiting/Turnstile at the edge before exposing login/subscription publicly. Configure `SITE_URL`, admin contact email, sender identity and privacy text for the real launch.
+## Admin and routes
 
-## Checks
+Open `/admin/` and sign in with `ADMIN_PASSWORD`. Admin supports reflection CRUD/publishing, About editing, site privacy/display settings, subscriber unsubscribe/removal/CSV export, test mail and one-time newsletter sends for published reflections.
 
-`npm test`, `npm run check`, and `npm run build` validate the starter. Connect the Git repository and custom domain after content and secrets are ready.
+The archived site was private. Visit `/unlock.php` with the new `SITE_ACCESS_CODE`. To make it public, admin **Settings** → turn off **Keep site private behind access code**.
 
-## Recoverable historical details
+Astro pages: `/`, `/about.php`, `/post.php?slug=...`, `/admin/`. Pages Functions: `/api/*`, `/subscribe.php`, `/unsubscribe.php`, `/unlock.php`. Migrations are in `migrations/`; original assets are in `public/assets/`.
 
-The referenced conversation lists old archive names: `forward-from-here-selfhosted.zip`, `forward-from-here-selfhosted-v2.zip`, `forward-from-here-newsletter-update.zip`, and `forward-from-here-single-optin-update.zip`. The prior response explicitly said those archives were not available. The same conversation describes the earlier site as PHP 8.1+, filesystem-based storage, custom admin, post CRUD, single-opt-in newsletters and a full-screen silhouette hero. Those are historical claims from the conversation, not independently verified source artifacts.
+`src/data_original.json` provides first-render copy; D1 migration seeds the recovered data for runtime edits. User post text is rendered as text, not executable HTML.
+
+## Local checks
+
+Node.js 22.23.4+:
+
+```powershell
+npm install
+npm run check
+npm test
+npm run build
+```
+
+Never commit live values or `.dev.vars`. Passwords documented in the old archive are not reused. R2 media upload is not included because the recovered source used local static files. No DNS change or production publish was performed.
+
+

@@ -1,25 +1,78 @@
 ---
-import Base from '../../layouts/Base.astro';
+import original from '../../data_original.json';
+export const prerender = false;
 ---
-<Base title="Admin">
-  <main class="admin">
-    <span class="eyebrow">Private area</span><h1 style="font:600 42px var(--serif)">Publishing desk</h1>
-    <section id="login"><p>Sign in to write posts and manage the letter list.</p><form id="loginForm"><label>Email<input type="email" name="email" autocomplete="username" required /></label><label>Password<input type="password" name="password" autocomplete="current-password" required /></label><button class="button">Sign in</button><p id="loginMessage" role="status"></p></form></section>
-    <section id="dashboard" hidden><button class="button" id="logout">Sign out</button>
-      <h2>Write a post</h2><form id="postForm"><input type="hidden" name="id"/><label>Title<input name="title" required maxlength="180"/></label><label>Slug<input name="slug" maxlength="80" placeholder="generated-from-title"/></label><label>Short description<textarea name="excerpt" maxlength="500" rows="3"></textarea></label><label>Body<textarea name="body" required maxlength="100000" rows="16"></textarea></label><label>Cover image URL (optional)<input name="cover_image" placeholder="/media/cover.jpg"/></label><label>Status<select name="status"><option value="draft">Save as draft</option><option value="published">Publish</option></select></label><button class="button">Save post</button> <button class="button" type="reset">Clear</button><p id="postMessage" role="status"></p></form>
-      <h2>Posts</h2><div id="postList"></div><h2>Subscribers <button class="button" id="export">Export CSV</button></h2><div id="subscriberList"></div>
-    </section>
-  </main>
-  <script is:inline>
-    const el=(q)=>document.querySelector(q),login=el('#login'),dash=el('#dashboard'),msg=el('#loginMessage'),form=el('#postForm');let posts=[],subscribers=[];
-    async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{'content-type':'application/json',...(opts.headers||{})}});const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d}
-    async function refresh(){try{const [p,s]=await Promise.all([api('/api/admin/posts'),api('/api/admin/subscribers')]);posts=p.posts;subscribers=s.subscribers;login.hidden=true;dash.hidden=false;el('#postList').innerHTML='<table class="admin-list"><tr><th>Title</th><th>Status</th><th>Actions</th></tr>'+posts.map(x=>`<tr><td>${escapeHtml(x.title)}</td><td>${x.status}</td><td><button data-edit="${x.id}">Edit</button> <button data-delete="${x.id}">Delete</button></td></tr>`).join('')+'</table>';el('#subscriberList').innerHTML='<table class="admin-list"><tr><th>Email</th><th>Joined</th><th></th></tr>'+subscribers.map(x=>`<tr><td>${escapeHtml(x.email)}</td><td>${x.created_at}</td><td><button data-subdelete="${x.id}">Remove</button></td></tr>`).join('')+'</table>'}catch{login.hidden=false;dash.hidden=true}}
-    function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-    el('#loginForm').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/admin/login',{method:'POST',body:JSON.stringify({password:new FormData(e.target).get('password')})});msg.textContent='Signed in.';refresh()}catch(e){msg.textContent=e.message}});
-    el('#logout').addEventListener('click',async()=>{await api('/api/admin/logout',{method:'POST'});location.reload()});
-    form.addEventListener('submit',async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(form));const id=d.id;delete d.id;try{await api(id?`/api/admin/posts/${id}`:'/api/admin/posts',{method:id?'PUT':'POST',body:JSON.stringify(d)});el('#postMessage').textContent='Saved.';form.reset();await refresh()}catch(e){el('#postMessage').textContent=e.message}});
-    el('#postList').addEventListener('click',async e=>{const t=e.target;if(!(t instanceof HTMLElement))return;const id=t.dataset.edit||t.dataset.delete;if(!id)return;const p=posts.find(x=>x.id===id);if(!p)return;if(t.dataset.edit){for(const k of ['id','title','slug','excerpt','body','cover_image','status'])form.elements[k].value=p[k]||'';form.scrollIntoView({behavior:'smooth'})}else if(confirm(`Delete “${p.title}”?`)){await api(`/api/admin/posts/${id}`,{method:'DELETE'});refresh()}});
-    el('#subscriberList').addEventListener('click',async e=>{const t=e.target;if(!(t instanceof HTMLElement))return;const id=t.dataset.subdelete;if(id&&confirm('Remove this subscriber?')){await api(`/api/admin/subscribers/${id}`,{method:'DELETE'});refresh()}});
-    el('#export').addEventListener('click',()=>{const csv='email,created_at\n'+subscribers.map(x=>`"${x.email.replaceAll('"','""')}","${x.created_at}"`).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='forward-from-here-subscribers.csv';a.click();URL.revokeObjectURL(a.href)});refresh();
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Site Admin · Forward From Here</title><link rel="icon" href="/assets/img/favicon.png"><link rel="stylesheet" href="/assets/css/site.css"></head>
+<body>
+  <section id="login" class="admin-login" style="display:grid">
+    <div class="admin-login-card"><img src="/assets/img/logo.webp" alt="Forward From Here"><h1>Site Admin</h1><p>Edit reflections, the About page, newsletter, privacy, and subscribers without touching code.</p>
+      <form id="loginForm"><label>Password<input type="password" name="password" required autofocus autocomplete="current-password"></label><button class="button button-orange" type="submit">Sign in</button><div class="admin-error" id="loginMessage" role="status"></div></form>
+    </div>
+  </section>
+  <div id="dashboard" hidden>
+    <header class="admin-top"><a href="/admin/"><img src="/assets/img/logo.webp" alt="Forward From Here"></a><div><a href="/" target="_blank">View site ↗</a><button id="logout" type="button">Sign out</button></div></header>
+    <div class="admin-shell">
+      <aside class="admin-nav" aria-label="Admin navigation">
+        <a href="#posts" data-tab="posts" class="active">Reflections</a><a href="#edit" data-tab="edit">New reflection</a>
+        <a href="#about" data-tab="about">About page</a><a href="#subscribers" data-tab="subscribers">Subscribers</a>
+        <a href="#newsletter" data-tab="newsletter">Newsletter</a><a href="#settings" data-tab="settings">Settings</a>
+      </aside>
+      <main class="admin-main">
+        <section class="panel" id="panel-posts"><div class="admin-heading"><div><p>Publishing desk</p><h1>Reflections</h1></div><button class="button button-orange" data-new>New reflection</button></div><div id="postList" class="admin-list"></div></section>
+        <section class="panel" id="panel-edit" hidden><div class="admin-heading"><div><p>Write and publish</p><h1 id="editorHeading">New reflection</h1></div></div>
+          <form id="postForm" class="admin-form"><input type="hidden" name="id">
+            <label>Title<input name="title" required maxlength="180"></label>
+            <div class="admin-columns"><label>Slug<input name="slug" maxlength="80"><small>Used in the reflection link. Leave blank to create one from the title.</small></label><label>Publication date<input name="date" type="date"></label></div>
+            <label>Short description<textarea name="excerpt" rows="3" maxlength="500"></textarea></label>
+            <label>Reflection<textarea class="editor" name="body" rows="16" required maxlength="100000" placeholder="Separate paragraphs with a blank line."></textarea></label>
+            <div class="admin-columns"><label>Cover image path<input name="cover_image" placeholder="/assets/img/hero.webp"></label><label>Publication<select name="status"><option value="draft">Save as draft</option><option value="published">Publish</option></select></label></div>
+            <div class="checks"><label><input type="checkbox" name="featured"> Featured reflection</label></div>
+            <div class="admin-button-row"><button class="button button-orange" type="submit">Save reflection</button><button class="button" type="reset">Clear</button></div><p id="postMessage" role="status"></p>
+          </form>
+        </section>
+        <section class="panel" id="panel-about" hidden><div class="admin-heading"><div><p>Site content</p><h1>About page</h1></div></div><form id="aboutForm" class="admin-form"><label>About text<textarea name="paragraphs" class="editor" rows="22"></textarea><small>Put each paragraph on its own line.</small></label><button class="button button-orange">Save About page</button><p id="aboutMessage" role="status"></p></form></section>
+        <section class="panel" id="panel-subscribers" hidden><div class="admin-heading"><div><p>Newsletter audience</p><h1>Subscribers</h1></div><button class="button" id="export">Export CSV</button></div><p class="subscriber-note">Single opt-in is enabled. Unsubscribed addresses remain in the list so their status is recorded.</p><div id="subscriberList" class="admin-list"></div></section>
+        <section class="panel" id="panel-newsletter" hidden><div class="admin-heading"><div><p>Email delivery</p><h1>Newsletter</h1></div></div><div class="integration-card" id="emailStatus"></div><div class="admin-info">Sending uses the RESEND_API_KEY secret in Cloudflare. Configure the sender domain with Resend before sending to subscribers. Already-sent reflections cannot be sent twice from this screen.</div><form id="testForm" class="admin-form test-form"><h2>Send a test</h2><label>Test recipient<input type="email" name="email" required></label><button class="button button-orange">Send test email</button><p id="newsletterMessage" role="status"></p></form></section>
+        <section class="panel" id="panel-settings" hidden><div class="admin-heading"><div><p>Site configuration</p><h1>Settings</h1></div></div><form id="settingsForm" class="admin-form">
+          <label>Site title<input name="site_title"></label><div class="admin-columns"><label>Home heading<input name="hero_heading"></label><label>Author<input name="author"></label></div>
+          <label>Home description<textarea name="hero_subheading" rows="3"></textarea></label><label>Footer line<input name="footer_line"></label>
+          <div class="admin-columns"><label>Accent color<input name="accent"></label><label>Navy color<input name="navy"></label></div>
+          <label>X profile URL<input name="x_url"></label><label>Facebook URL<input name="facebook_url"></label>
+          <div class="checks"><label><input type="checkbox" name="site_private"> Keep site private behind access code</label><label><input type="checkbox" name="show_subscribe"> Show subscribe forms</label></div>
+          <button class="button button-orange">Save settings</button><p id="settingsMessage" role="status"></p>
+        </form></section>
+      </main>
+    </div>
+  </div>
+  <script is:inline define:vars={{ initialAbout: original.about }}>
+    const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+    const login=$('#login'),dash=$('#dashboard');
+    let postRows=[],subscriberRows=[];
+    function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+    async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{'content-type':'application/json',...(opts.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Request failed');return d}
+    function tab(name){$$('.panel').forEach(x=>x.hidden=x.id!=='panel-'+name);$$('.admin-nav a').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));if(name==='edit')$('#editorHeading').textContent=$('#postForm').elements.id.value?'Edit reflection':'New reflection'}
+    async function load(){
+      const [p,s,site,mail]=await Promise.all([api('/api/admin/posts'),api('/api/admin/subscribers'),api('/api/site'),api('/api/admin/newsletter')]);
+      postRows=p.posts;subscriberRows=s.subscribers;login.hidden=true;dash.hidden=false;
+      $('#postList').innerHTML=postRows.length?postRows.map(x=>'<div class="admin-row"><div><strong>'+esc(x.title)+'</strong><span>'+esc(x.date)+' · '+(x.status==='published'?'Published':'Draft')+(x.newsletter_sent_at?' · Newsletter sent to '+x.newsletter_recipient_count:'')+'</span></div><div class="admin-row-actions">'+(x.status==='published'?'<a href="/post.php?slug='+encodeURIComponent(x.slug)+'" target="_blank">View</a>':'')+'<button data-edit="'+esc(x.id)+'">Edit</button><button data-delete="'+esc(x.id)+'">Delete</button>'+(x.status==='published'&&!x.newsletter_sent_at?'<button data-send="'+esc(x.id)+'">Email subscribers</button>':'')+'</div></div>').join(''):'<div class="admin-empty">No reflections yet.</div>';
+      $('#subscriberList').innerHTML=subscriberRows.length?subscriberRows.map(x=>'<div class="admin-row"><div><strong>'+esc(x.email)+'</strong><span>'+((x.active===1)?'Active':'Unsubscribed')+' · '+esc(x.subscribed_at||x.created_at)+'</span></div><div class="admin-row-actions">'+(x.active===1?'<button class="subscriber-unsubscribe" data-unsubscribe="'+esc(x.id)+'">Unsubscribe</button>':'')+'<button data-remove="'+esc(x.id)+'">Remove</button></div></div>').join(''):'<div class="admin-empty">No subscribers yet.</div>';
+      $('#aboutForm').elements.paragraphs.value=(site.about||[]).join('\n');
+      Object.entries(site.settings||{}).forEach(([k,v])=>{const field=$('#settingsForm').elements[k];if(field){if(field.type==='checkbox')field.checked=v==='true'||v==='1';else field.value=v}});
+      $('#emailStatus').innerHTML='<div><strong>Resend API '+(mail.configured?'connected':'setup needed')+'</strong><span>API key stays in Cloudflare and is never shown here.</span></div><span class="status-pill '+(mail.configured?'good':'muted')+'">'+(mail.configured?'Connected':'Not configured')+'</span>';
+    }
+    $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/admin/login',{method:'POST',body:JSON.stringify({password:new FormData(e.target).get('password')})});await load()}catch(err){$('#loginMessage').textContent=err.message}});
+    $('#logout').addEventListener('click',async()=>{await api('/api/admin/logout',{method:'POST'});location.reload()});
+    $$('.admin-nav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();tab(a.dataset.tab)}));
+    $$('[data-new]').forEach(b=>b.addEventListener('click',()=>{$('#postForm').reset();$('#postForm').elements.id.value='';tab('edit')}));
+    $('#postList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.send){if(confirm('Email this reflection to every active subscriber? This cannot be undone.')){try{const result=await api('/api/admin/newsletter',{method:'POST',body:JSON.stringify({postId:b.dataset.send})});alert('Sent to '+result.sent+' subscribers.');await load()}catch(err){alert(err.message)}}return}const row=postRows.find(x=>x.id===b.dataset.edit||x.id===b.dataset.delete);if(!row)return;if(b.dataset.edit){const f=$('#postForm');f.reset();f.elements.id.value=row.id;f.elements.title.value=row.title;f.elements.slug.value=row.slug;f.elements.date.value=row.date;f.elements.excerpt.value=row.excerpt;f.elements.body.value=(row.content||[]).join('\n\n');f.elements.cover_image.value=row.cover_image||'';f.elements.status.value=row.status;f.elements.featured.checked=!!row.featured;tab('edit')}else if(confirm('Delete this reflection?')){await api('/api/admin/posts/'+row.id,{method:'DELETE'});await load()}});
+    $('#postForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f));const id=d.id;delete d.id;d.content=String(d.body||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);d.featured=f.elements.featured.checked;try{await api(id?'/api/admin/posts/'+id:'/api/admin/posts',{method:id?'PUT':'POST',body:JSON.stringify(d)});$('#postMessage').textContent='Saved.';await load();tab('posts')}catch(err){$('#postMessage').textContent=err.message}});
+    $('#aboutForm').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/admin/about',{method:'PUT',body:JSON.stringify({paragraphs:e.currentTarget.elements.paragraphs.value.split('\n').map(x=>x.trim()).filter(Boolean)})});$('#aboutMessage').textContent='Saved.'}catch(err){$('#aboutMessage').textContent=err.message}});
+    $('#settingsForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f));d.site_private=f.elements.site_private.checked?'true':'false';d.show_subscribe=f.elements.show_subscribe.checked?'true':'false';try{await api('/api/admin/settings',{method:'PUT',body:JSON.stringify(d)});$('#settingsMessage').textContent='Saved.'}catch(err){$('#settingsMessage').textContent=err.message}});
+    $('#subscriberList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.unsubscribe){await api('/api/admin/subscribers/'+b.dataset.unsubscribe,{method:'PUT',body:JSON.stringify({action:'unsubscribe'})});await load()}else if(b.dataset.remove&&confirm('Permanently remove this subscriber?')){await api('/api/admin/subscribers/'+b.dataset.remove,{method:'DELETE'});await load()}});
+    $('#export').addEventListener('click',()=>{const csv='email,status,subscribed_at\n'+subscriberRows.map(x=>'"'+x.email.replaceAll('"','""')+'","'+(x.active===1?'active':'unsubscribed')+'","'+(x.subscribed_at||x.created_at)+'"').join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='forward-from-here-subscribers.csv';a.click();URL.revokeObjectURL(a.href)});
+    $('#testForm').addEventListener('submit',async e=>{e.preventDefault();try{const email=e.currentTarget.elements.email.value;await api('/api/admin/newsletter',{method:'POST',body:JSON.stringify({testEmail:email})});$('#newsletterMessage').textContent='Test sent.'}catch(err){$('#newsletterMessage').textContent=err.message}});
+    load().catch(()=>{login.hidden=false;dash.hidden=true});
   </script>
-</Base>
+</body></html>

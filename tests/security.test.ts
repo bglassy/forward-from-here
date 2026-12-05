@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emailIsValid, safeEqual, signSession, slugify, verifySession } from '../src/lib/security';
+import { emailIsValid, safeEqual, signEmailToken, signSession, slugify, verifyEmailToken, verifySession } from '../src/lib/security';
 
 describe('session signatures', () => {
   it('accepts a valid unexpired session', async () => {
@@ -11,6 +11,16 @@ describe('session signatures', () => {
     await expect(verifySession('a sufficiently long session secret', `${token}x`, 1000)).resolves.toBe(false);
     await expect(verifySession('different secret', token, 1000)).resolves.toBe(false);
     await expect(verifySession('a sufficiently long session secret', token, 5000)).resolves.toBe(false);
+  });
+  it('keeps site, admin, and unsubscribe tokens scoped to their purpose', async () => {
+    const token = await signSession('a sufficiently long session secret', 5000, 'site');
+    await expect(verifySession('a sufficiently long session secret', token, 1000, 'site')).resolves.toBe(true);
+    await expect(verifySession('a sufficiently long session secret', token, 1000, 'admin')).resolves.toBe(false);
+  });
+  it('signs unsubscribe tokens for the subscriber address', async () => {
+    const token = await signEmailToken('a sufficiently long session secret', 'Reader@Example.com', Date.now() + 60000);
+    await expect(verifyEmailToken('a sufficiently long session secret', token)).resolves.toBe('reader@example.com');
+    await expect(verifyEmailToken('another session secret', token)).resolves.toBeNull();
   });
 });
 

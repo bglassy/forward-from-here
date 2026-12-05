@@ -1,0 +1,12 @@
+---
+import Base from '../layouts/Base.astro';
+export const prerender = false;
+---
+<Base title="Personal reflection · Forward From Here" description="A personal reflection from Forward From Here."><section class="article-hero"><div class="article-hero-inner"><div class="eyebrow">Personal reflection</div><h1 id="post-title">Loading reflection…</h1><div class="article-meta" id="post-meta">Forward From Here</div></div></section><article class="article-wrap" id="post-content"></article></Base>
+<script>
+// @ts-nocheck
+const slug=new URLSearchParams(location.search).get('slug');const root=document.querySelector('#post-content');
+if(!slug){showMissing()}else fetch(`/api/posts/${encodeURIComponent(slug)}`).then(r=>r.ok?r.json():Promise.reject()).then(p=>{document.title=`${p.title} · Forward From Here`;document.querySelector('meta[name="description"]').content=p.excerpt||'';document.querySelector('#post-title').textContent=p.title;document.querySelector('#post-meta').textContent=`By ${p.author||'Braden Glasgow'} · ${new Date(p.date+'T12:00:00Z').toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'})} · ${p.read_time} min read`;root.innerHTML=`${p.excerpt?`<div class="article-lead">${esc(p.excerpt)}</div>`:''}<div class="article-body">${(p.content||[]).map(paragraph=>`<p>${esc(paragraph).replace(/\n/g,'<br>')}</p>`).join('')}</div><div class="article-end"><a href="/#reflections">← All reflections</a><a href="/about.php">Why I write this →</a></div>`}).catch(showMissing);
+function showMissing(){document.querySelector('#post-title').textContent='That reflection isn’t here.';document.querySelector('#post-meta').textContent='It may have moved, changed, or not been published yet.';root.innerHTML='<a class="button" href="/">Back home</a>'}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+</script>

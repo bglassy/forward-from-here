@@ -9,6 +9,7 @@ interface Env {
   RESEND_API_KEY?: string;
   EMAIL_FROM: string;
   SITE_URL: string;
+  SITE_ACCESS_CODE: string;
 }
 
 type PagesFunction<E = Env> = (context: { request: Request; env: E; params: Record<string, string>; waitUntil(promise: Promise<unknown>): void; next(input?: Request | string, init?: RequestInit): Promise<Response>; data: Record<string, unknown> }) => Response | Promise<Response>;
