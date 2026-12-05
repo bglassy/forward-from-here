@@ -1,0 +1,1 @@
+export const onRequestGet:PagesFunction<Env>=async({env,params})=>{const post=await env.DB.prepare("SELECT slug,title,excerpt,body,cover_image,published_at FROM posts WHERE slug=? AND status='published'").bind(params.slug).first();return post?Response.json(post,{headers:{'cache-control':'public, max-age=60'}}):Response.json({error:'Post not found.'},{status:404})};

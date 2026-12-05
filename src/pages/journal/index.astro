@@ -1,0 +1,8 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+<Base title="Journal"><main class="archive"><span class="eyebrow">Writing & reflection</span><h1 style="font:600 52px var(--serif);margin:10px 0 35px">The journal</h1><div id="archive"><p>New writing will find its way here. In the meantime, <a href="/#newsletter">join the letter list</a>.</p></div></main></Base>
+<script>
+// @ts-nocheck
+fetch('/api/posts').then(r=>r.json()).then(({posts})=>{const el=document.querySelector('#archive');if(!posts.length)return;el.innerHTML=posts.map(p=>`<a class="archive-row" href="/journal/${encodeURIComponent(p.slug)}"><span class="post-date">${new Date(p.published_at).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'})}</span><span><h2>${esc(p.title)}</h2><p>${esc(p.excerpt)}</p></span></a>`).join('')}).catch(()=>{});function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+</script>

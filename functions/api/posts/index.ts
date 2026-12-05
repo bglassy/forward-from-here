@@ -1,0 +1,1 @@
+export const onRequestGet:PagesFunction<Env>=async({env})=>{const{results}=await env.DB.prepare("SELECT slug,title,excerpt,cover_image,published_at FROM posts WHERE status='published' ORDER BY published_at DESC").all();return Response.json({posts:results},{headers:{'cache-control':'public, max-age=60'}})};

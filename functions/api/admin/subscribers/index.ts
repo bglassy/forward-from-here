@@ -1,0 +1,2 @@
+import { json, verifySession } from '../../../../src/lib/security';
+export const onRequestGet:PagesFunction<Env>=async({request,env})=>{const token=request.headers.get('cookie')?.split(';').map(v=>v.trim()).find(v=>v.startsWith('ffh_session='))?.slice(12);if(!(await verifySession(env.SESSION_SECRET,token)))return json({error:'Unauthorized.'},401);const{results}=await env.DB.prepare('SELECT id,email,created_at,source FROM subscribers ORDER BY created_at DESC').all();return json({subscribers:results})};

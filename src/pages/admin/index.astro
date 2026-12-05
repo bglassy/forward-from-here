@@ -1,0 +1,25 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+<Base title="Admin">
+  <main class="admin">
+    <span class="eyebrow">Private area</span><h1 style="font:600 42px var(--serif)">Publishing desk</h1>
+    <section id="login"><p>Sign in to write posts and manage the letter list.</p><form id="loginForm"><label>Email<input type="email" name="email" autocomplete="username" required /></label><label>Password<input type="password" name="password" autocomplete="current-password" required /></label><button class="button">Sign in</button><p id="loginMessage" role="status"></p></form></section>
+    <section id="dashboard" hidden><button class="button" id="logout">Sign out</button>
+      <h2>Write a post</h2><form id="postForm"><input type="hidden" name="id"/><label>Title<input name="title" required maxlength="180"/></label><label>Slug<input name="slug" maxlength="80" placeholder="generated-from-title"/></label><label>Short description<textarea name="excerpt" maxlength="500" rows="3"></textarea></label><label>Body<textarea name="body" required maxlength="100000" rows="16"></textarea></label><label>Cover image URL (optional)<input name="cover_image" placeholder="/media/cover.jpg"/></label><label>Status<select name="status"><option value="draft">Save as draft</option><option value="published">Publish</option></select></label><button class="button">Save post</button> <button class="button" type="reset">Clear</button><p id="postMessage" role="status"></p></form>
+      <h2>Posts</h2><div id="postList"></div><h2>Subscribers <button class="button" id="export">Export CSV</button></h2><div id="subscriberList"></div>
+    </section>
+  </main>
+  <script is:inline>
+    const el=(q)=>document.querySelector(q),login=el('#login'),dash=el('#dashboard'),msg=el('#loginMessage'),form=el('#postForm');let posts=[],subscribers=[];
+    async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{'content-type':'application/json',...(opts.headers||{})}});const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d}
+    async function refresh(){try{const [p,s]=await Promise.all([api('/api/admin/posts'),api('/api/admin/subscribers')]);posts=p.posts;subscribers=s.subscribers;login.hidden=true;dash.hidden=false;el('#postList').innerHTML='<table class="admin-list"><tr><th>Title</th><th>Status</th><th>Actions</th></tr>'+posts.map(x=>`<tr><td>${escapeHtml(x.title)}</td><td>${x.status}</td><td><button data-edit="${x.id}">Edit</button> <button data-delete="${x.id}">Delete</button></td></tr>`).join('')+'</table>';el('#subscriberList').innerHTML='<table class="admin-list"><tr><th>Email</th><th>Joined</th><th></th></tr>'+subscribers.map(x=>`<tr><td>${escapeHtml(x.email)}</td><td>${x.created_at}</td><td><button data-subdelete="${x.id}">Remove</button></td></tr>`).join('')+'</table>'}catch{login.hidden=false;dash.hidden=true}}
+    function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+    el('#loginForm').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/admin/login',{method:'POST',body:JSON.stringify({password:new FormData(e.target).get('password')})});msg.textContent='Signed in.';refresh()}catch(e){msg.textContent=e.message}});
+    el('#logout').addEventListener('click',async()=>{await api('/api/admin/logout',{method:'POST'});location.reload()});
+    form.addEventListener('submit',async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(form));const id=d.id;delete d.id;try{await api(id?`/api/admin/posts/${id}`:'/api/admin/posts',{method:id?'PUT':'POST',body:JSON.stringify(d)});el('#postMessage').textContent='Saved.';form.reset();await refresh()}catch(e){el('#postMessage').textContent=e.message}});
+    el('#postList').addEventListener('click',async e=>{const t=e.target;if(!(t instanceof HTMLElement))return;const id=t.dataset.edit||t.dataset.delete;if(!id)return;const p=posts.find(x=>x.id===id);if(!p)return;if(t.dataset.edit){for(const k of ['id','title','slug','excerpt','body','cover_image','status'])form.elements[k].value=p[k]||'';form.scrollIntoView({behavior:'smooth'})}else if(confirm(`Delete “${p.title}”?`)){await api(`/api/admin/posts/${id}`,{method:'DELETE'});refresh()}});
+    el('#subscriberList').addEventListener('click',async e=>{const t=e.target;if(!(t instanceof HTMLElement))return;const id=t.dataset.subdelete;if(id&&confirm('Remove this subscriber?')){await api(`/api/admin/subscribers/${id}`,{method:'DELETE'});refresh()}});
+    el('#export').addEventListener('click',()=>{const csv='email,created_at\n'+subscribers.map(x=>`"${x.email.replaceAll('"','""')}","${x.created_at}"`).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='forward-from-here-subscribers.csv';a.click();URL.revokeObjectURL(a.href)});refresh();
+  </script>
+</Base>

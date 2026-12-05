@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "forward-from-here",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{"binding":"DB","database_name":"forward-from-here","database_id":"REPLACE_WITH_D1_DATABASE_ID","preview_database_id":"DB"}],
+  "r2_buckets": [{"binding":"MEDIA","bucket_name":"forward-from-here-media","preview_bucket_name":"forward-from-here-media"}],
+  "vars": {"SITE_URL":"https://forwardfromhere.space","ADMIN_EMAIL":"owner@example.com","EMAIL_FROM":"Forward From Here <hello@forwardfromhere.space>"}
+}
