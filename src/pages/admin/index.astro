@@ -3,9 +3,9 @@ import original from '../../data_original.json';
 ---
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Site Admin · Forward From Here</title><link rel="icon" href="/assets/img/favicon.png"><link rel="stylesheet" href="/assets/css/site.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Site Admin · Forward From Here</title><link rel="icon" href="/assets/img/favicon.png"><link rel="stylesheet" href="/assets/css/site.css"><style>#login[hidden],#dashboard[hidden],.panel[hidden]{display:none!important}</style></head>
 <body>
-  <section id="login" class="admin-login" style="display:grid">
+  <section id="login" class="admin-login">
     <div class="admin-login-card"><img src="/assets/img/logo.webp" alt="Forward From Here"><h1>Site Admin</h1><p>Edit reflections, the About page, newsletter, privacy, and subscribers without touching code.</p>
       <form id="loginForm"><label>Password<input type="password" name="password" required autofocus autocomplete="current-password"></label><button class="button button-orange" type="submit">Sign in</button><div class="admin-error" id="loginMessage" role="status"></div></form>
     </div>
@@ -61,7 +61,7 @@ import original from '../../data_original.json';
       Object.entries(site.settings||{}).forEach(([k,v])=>{const field=$('#settingsForm').elements[k];if(field){if(field.type==='checkbox')field.checked=v==='true'||v==='1';else field.value=v}});
       $('#emailStatus').innerHTML='<div><strong>Resend API '+(mail.configured?'connected':'setup needed')+'</strong><span>API key stays in Cloudflare and is never shown here.</span></div><span class="status-pill '+(mail.configured?'good':'muted')+'">'+(mail.configured?'Connected':'Not configured')+'</span>';
     }
-    $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/admin/login',{method:'POST',body:JSON.stringify({password:new FormData(e.target).get('password')})});await load()}catch(err){$('#loginMessage').textContent=err.message}});
+    $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Signing in…';$('#loginMessage').textContent='';try{await api('/api/admin/login',{method:'POST',body:JSON.stringify({password:new FormData(e.currentTarget).get('password')})});await load()}catch(err){$('#loginMessage').textContent=err.message}finally{button.disabled=false;button.textContent='Sign in'}});
     $('#logout').addEventListener('click',async()=>{await api('/api/admin/logout',{method:'POST'});location.reload()});
     $$('.admin-nav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();tab(a.dataset.tab)}));
     $$('[data-new]').forEach(b=>b.addEventListener('click',()=>{$('#postForm').reset();$('#postForm').elements.id.value='';tab('edit')}));
