@@ -45,8 +45,8 @@ export function renderReflection(content: string[], r: Reflection): string {
   const body=markdown(content.join('\n\n'));
   if(r.format==='markdown') return body;
   const source = r.source || r.reading || r.reading_date || r.source_url;
-  const attribution = [r.source,r.reading,r.reading_date].filter(Boolean).join(' — ');
-  const inspiration = source ? '<section class="reflection-inspiration"><h2>The Inspiration</h2><p>Inspired by '+(r.source_url?'<a href="'+escapeHtml(r.source_url)+'">'+escapeHtml(attribution||'the original reading')+'</a>':escapeHtml(attribution))+'</p></section>' : '';
+  const attribution = [r.source ? escapeHtml(r.source) : '', r.reading ? '<span class="reflection-reading" style="font-weight:600">'+escapeHtml(r.reading)+'</span>' : '', r.reading_date ? escapeHtml(r.reading_date) : ''].filter(Boolean).join(' — ');
+  const inspiration = source ? '<section class="reflection-inspiration"><h2>The Inspiration</h2><p>Inspired by '+(r.source_url?'<a href="'+escapeHtml(r.source_url)+'">'+(attribution||'the original reading')+'</a>':attribution)+'</p></section>' : '';
   return inspiration+'<section class="reflection-main"><h2>The Reflection</h2>'+body+'</section>'+(r.closing?'<section class="reflection-closing"><h2>Forward From Here</h2>'+markdown(r.closing)+'</section>':'')+'<p class="reflection-signature"><em>One day, one reflection, one step forward.</em></p>';
 }
 export function reflectionText(content: string[], r: Reflection): string {
