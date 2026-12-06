@@ -1,0 +1,1 @@
+ALTER TABLE posts ADD COLUMN reflection_json TEXT NOT NULL DEFAULT '{}';

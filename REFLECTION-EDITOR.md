@@ -1,0 +1,5 @@
+# Reflection editor deployment
+
+This branch adds a limited, HTML-escaping Markdown renderer (headings, bold, italics, inline code, HTTP(S) links, lists, blockquotes and dividers), server-rendered authenticated preview, optional inspiration metadata and closing, and automatic signature. It is not full CommonMark: nested formatting, tables, fenced code and raw HTML are not supported. Legacy posts default to plain text; choose Markdown or Signature reflection to convert manually. Do not paste the generated section headings into the body. Newsletters use the same renderer.
+
+Before merging: run npm ci, npm run check, npm test, npm run build. Apply migration 0003 to a separate preview D1 database, then exercise new and old posts, preview, editing and newsletter test. Back up production D1, apply migration 0003 to production before deploying this code (wrangler d1 migrations apply <database-name> --remote), then merge and verify. Existing post body and slugs are untouched by the migration. Preview deployments should use separate D1 bindings to prevent editing production data.

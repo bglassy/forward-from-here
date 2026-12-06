@@ -1,6 +1,7 @@
+import { decodeReflection, renderReflection, reflectionText } from '../../../src/lib/reflection';
 import { cookieValue, json, sameOrigin, signEmailToken, verifySession } from '../../../src/lib/security';
 
-type PostRow = { id: string; title: string; slug: string; excerpt: string; body: string; published_at: string | null; newsletter_sent_at: string | null };
+type PostRow = { id: string; title: string; slug: string; excerpt: string; body: string; reflection_json: string; published_at: string | null; newsletter_sent_at: string | null };
 function paragraphs(value: string): string[] { try { const v: unknown = JSON.parse(value); if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string'); } catch { /* plain text */ } return value.split(/\r?\n\r?\n/).filter(Boolean); }
 function escapeHtml(value: string) { return value.replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]!)); }
 
@@ -20,7 +21,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const fromName = settings.newsletter_from_name || 'Forward From Here';
   const from = fromName + ' <' + fromEmail + '>';
   const site = env.SITE_URL.replace(/\/$/, '');
-  const post = input.postId ? await env.DB.prepare('SELECT id,title,slug,excerpt,body,published_at,newsletter_sent_at FROM posts WHERE id=?').bind(input.postId).first<PostRow>() : null;
+  const post = input.postId ? await env.DB.prepare('SELECT id,title,slug,excerpt,body,reflection_json,published_at,newsletter_sent_at FROM posts WHERE id=?').bind(input.postId).first<PostRow>() : null;
   if (!input.testEmail && (!post || !post.published_at)) return json({ error: 'Choose a published reflection.' }, 400);
   if (post?.newsletter_sent_at) return json({ error: 'This reflection has already been sent to subscribers.' }, 409);
   const recipients = input.testEmail ? [input.testEmail.trim().toLowerCase()] : (await env.DB.prepare('SELECT id,email FROM subscribers WHERE active=1 ORDER BY subscribed_at').all<{id:string;email:string}>()).results;
@@ -31,9 +32,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const token = await signEmailToken(env.SESSION_SECRET, email);
     const unsubscribe = site + '/unsubscribe.php?token=' + encodeURIComponent(token);
     const content = post ? paragraphs(post.body) : [];
+    const reflection = decodeReflection(post?.reflection_json);
     const subject = post ? post.title + ' · Forward From Here' : 'A test from Forward From Here';
-    const bodyHtml = post ? '<h1>' + escapeHtml(post.title) + '</h1><p>' + escapeHtml(post.excerpt) + '</p>' + content.map((p) => '<p>' + escapeHtml(p) + '</p>').join('') + '<p><a href="' + site + '/post.php?slug=' + encodeURIComponent(post.slug) + '">Read on the site</a></p>' : '<h1>Newsletter test</h1><p>Email delivery is connected.</p>';
-    const result = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ from, to: [email], subject, html: bodyHtml + '<hr><p><a href="' + unsubscribe + '">Unsubscribe</a></p>', text: (post ? post.title + '\n\n' + content.join('\n\n') + '\n\n' + site + '/post.php?slug=' + encodeURIComponent(post.slug) : 'Newsletter test') + '\n\nUnsubscribe: ' + unsubscribe, reply_to: settings.newsletter_reply_to || undefined, headers: { 'List-Unsubscribe': '<' + unsubscribe + '>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }) });
+    const bodyHtml = post ? '<h1>' + escapeHtml(post.title) + '</h1><p>' + escapeHtml(post.excerpt) + '</p>' + renderReflection(content, reflection) + '<p><a href="' + site + '/post.php?slug=' + encodeURIComponent(post.slug) + '">Read on the site</a></p>' : '<h1>Newsletter test</h1><p>Email delivery is connected.</p>';
+    const result = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ from, to: [email], subject, html: bodyHtml + '<hr><p><a href="' + unsubscribe + '">Unsubscribe</a></p>', text: (post ? post.title + '\n\n' + reflectionText(content, reflection) + '\n\n' + site + '/post.php?slug=' + encodeURIComponent(post.slug) : 'Newsletter test') + '\n\nUnsubscribe: ' + unsubscribe, reply_to: settings.newsletter_reply_to || undefined, headers: { 'List-Unsubscribe': '<' + unsubscribe + '>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }) });
     if (!result.ok) {
       await env.DB.prepare('INSERT INTO newsletter_log(id,type,title,recipient,attempted_at,ok,sent,message) VALUES (?,?,?,?,?,0,?,?)').bind(crypto.randomUUID(), input.testEmail ? 'test' : 'post', subject, email, new Date().toISOString(), sent, 'Email provider returned HTTP ' + result.status).run();
       return json({ error: 'Email provider rejected the send (HTTP ' + result.status + ').', sent }, 502);
